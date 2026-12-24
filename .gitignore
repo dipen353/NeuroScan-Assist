@@ -1,0 +1,19 @@
+# downloaded automatically by setup_paths.m (about 110 MB)
+data/
+
+# MATLAB temporary files
+*.asv
+*.autosave
+*~
+slprj/
+*.mex*
+
+# logs and scratch from long runs
+results/*_log.txt
+results/_to_delete/
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
