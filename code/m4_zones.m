@@ -1,5 +1,5 @@
 %% M4_ZONES  Split the predicted tumor into 3 intensity zones and measure them.
-% Inside the AI's tumor mask, every voxel gets a feature vector of its four
+% Inside the model's tumor mask, every voxel gets a feature vector of its four
 % MRI intensities (z-scored within the tumor). k-means (k = 3, 5 restarts,
 % fixed seed) groups similar voxels. Clusters are named by rule:
 %   highest T1c                    -> Enhancing-like (active tumor rim)

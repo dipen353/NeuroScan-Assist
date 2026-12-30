@@ -3,7 +3,7 @@
 % Expect a few minutes per scan on CPU. Start it and leave it running.
 %
 % Output per scan: results/predictions/<scan>.mat with
-%   predMask     logical H x W x D, true = tumor (from the AI, not ground truth)
+%   predMask     logical H x W x D, true = tumor (from the model, not ground truth)
 %   secondsTaken inference time on this laptop (report this honestly)
 
 cfg = setup_paths();

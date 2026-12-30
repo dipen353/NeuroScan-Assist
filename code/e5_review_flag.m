@@ -3,10 +3,10 @@
 % Problem: all 5 normal scans score Dice ~0.95, so there are no bad cases to
 % separate. So we CREATE known-bad cases: the same scans with the FLAIR scan
 % removed (M3 showed this wrecks accuracy) and run flip-and-vote on them.
-%   score = share of the AI's tumor voxels where the 4 flipped runs disagree
+%   score = share of the model's tumor voxels where the 4 flipped runs disagree
 %   threshold = midpoint between the most uncertain GOOD case and the least
 %   uncertain BAD case (if they separate). Otherwise report the overlap.
-% Needs m2_confidence.m done. Extra AI runs: 4 per degraded scan (~8 min each).
+% Needs m2_confidence.m done. Extra model runs: 4 per degraded scan (~8 min each).
 % Output: results/review_threshold.mat, results/review_flag.csv
 
 cfg = setup_paths();

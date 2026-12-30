@@ -1,15 +1,16 @@
 function TumorAssistant()
 %TUMORASSISTANT  M5: project app (v2). Type TumorAssistant in MATLAB.
 %   Opens in an interactive 3D view of the brain and tumor. Switch to
-%   Slices for 2D inspection. Overlays: AI vs expert, confidence, tumor
+%   Slices for 2D inspection. Overlays: model vs expert, confidence, tumor
 %   zones. Right side: review status, key metrics, zone breakdown and
-%   missing-scan robustness. Export a PDF report or run the AI live.
+%   missing-scan robustness, scan summary and a confidence/uncertainty chart.
+%   Export a PDF report or run the model live.
 %   Only DISPLAYS saved results (fast). Run the m*_ scripts first.
 
     cfg = setup_paths();
     R = [];                 % current scan results
     mode = "3D";            % "3D" | "Slices"
-    overlay = "AI vs expert";
+    overlay = "Model vs expert";
     vol3 = [];              % volshow object
     spin = [];              % auto-rotate timer
 
@@ -36,13 +37,13 @@ function TumorAssistant()
         RowSpacing=12, BackgroundColor=C.bg);
 
     % ---------------- header ----------------
-    hdr = uigridlayout(root, [1 2], ColumnWidth={"1x", 620}, Padding=[0 0 0 0], ...
+    hdr = uigridlayout(root, [1 2], ColumnWidth={"1x", 800}, Padding=[0 0 0 0], ...
         ColumnSpacing=12, BackgroundColor=C.bg);
     tb = uigridlayout(hdr, [2 1], RowHeight={30, 20}, Padding=[0 6 0 0], RowSpacing=2, BackgroundColor=C.bg);
     uilabel(tb, Text="NeuroScan Assist", FontName=font, FontSize=22, FontWeight="bold", FontColor=C.text);
     uilabel(tb, Text="Reliability-aware 3D brain tumor analysis  ·  pretrained 3D U-Net  ·  JNTUH ECE major project", ...
         FontName=font, FontSize=12, FontColor=C.muted);
-    ctl = uigridlayout(hdr, [1 4], ColumnWidth={190, 64, 210, 130}, Padding=[0 14 0 14], ...
+    ctl = uigridlayout(hdr, [1 5], ColumnWidth={190, 64, 190, 170, 130}, Padding=[0 14 0 14], ...
         ColumnSpacing=10, BackgroundColor=C.bg);
     pill = uilabel(ctl, Text="  ●  —  ", FontName=font, FontSize=13, FontWeight="bold", ...
         FontColor=C.text, BackgroundColor=C.raised, HorizontalAlignment="center");
@@ -50,6 +51,8 @@ function TumorAssistant()
         HorizontalAlignment="right");
     ddScan = uidropdown(ctl, Items=cfg.scanNames, FontName=font, FontSize=14, ...
         BackgroundColor=C.raised, FontColor=C.text, ValueChangedFcn=@(~,~) loadScan());
+    btnSim = uibutton(ctl, "state", Text="Simulate: FLAIR missing", FontName=font, FontSize=12, ...
+        FontWeight="bold", BackgroundColor=C.raised, FontColor=C.text, ValueChangedFcn=@(~,~) loadScan());
     uibutton(ctl, Text="Export PDF", FontName=font, FontSize=13, FontWeight="bold", ...
         BackgroundColor=C.accent, FontColor=[1 1 1], ButtonPushedFcn=@(~,~) exportPdf());
 
@@ -59,7 +62,7 @@ function TumorAssistant()
 
     % ----- left rail -----
     leftP = uipanel(body, BackgroundColor=C.surface, BorderType="none");
-    lg = uigridlayout(leftP, [16 1], RowHeight={16, 36, 14, 16, 36, 36, 36, 36, 14, 16, 32, 14, 16, 24, 24, "1x"}, ...
+    lg = uigridlayout(leftP, [20 1], RowHeight={16, 36, 8, 16, 30, 30, 30, 30, 30, 8, 16, 32, 8, 16, 24, 24, 8, 16, 82, "1x"}, ...
         Padding=[16 16 16 16], RowSpacing=6, BackgroundColor=C.surface);
     caption(lg, "VIEW");
     seg = uigridlayout(lg, [1 2], ColumnSpacing=0, Padding=[0 0 0 0], BackgroundColor=C.surface);
@@ -67,9 +70,9 @@ function TumorAssistant()
     btn2D = uibutton(seg, Text="Slices", ButtonPushedFcn=@(~,~) setMode("Slices"));
     gap(lg);
     caption(lg, "OVERLAY");
-    ovNames = ["AI vs expert", "Confidence", "Tumor zones", "MRI only"];
-    ovBtns = gobjects(1, 4);
-    for k = 1:4
+    ovNames = ["Model vs expert", "Confidence", "Entropy (softmax)", "Tumor zones", "MRI only"];
+    ovBtns = gobjects(1, numel(ovNames));
+    for k = 1:numel(ovNames)
         nm = ovNames(k);
         ovBtns(k) = uibutton(lg, Text=nm, HorizontalAlignment="left", ButtonPushedFcn=@(~,~) setOverlay(nm));
     end
@@ -83,9 +86,25 @@ function TumorAssistant()
         ValueChangedFcn=@(~,~) build3D());
     cbSpin = uicheckbox(lg, Text="Auto-rotate", Value=false, FontName=font, FontColor=C.text, ...
         ValueChangedFcn=@(~,~) toggleSpin());
-    leftBottom = uigridlayout(lg, [3 1], RowHeight={"1x", 36, 16}, Padding=[0 0 0 0], RowSpacing=6, BackgroundColor=C.surface);
+    gap(lg);
+    caption(lg, "TUMOR ZONES (intensity-based)");
+    zg = uigridlayout(lg, [3 4], ColumnWidth={10, "1x", "fit", 30}, RowHeight={22, 22, 22}, ...
+        Padding=[0 0 0 0], RowSpacing=4, ColumnSpacing=6, BackgroundColor=C.surface);
+    zNames = ["Enhancing-like", "Core-like", "Swelling-like"];
+    zVal = gobjects(1, 3); zPct = gobjects(1, 3);
+    for k = 1:3
+        uilabel(zg, Text="", BackgroundColor=zoneCols(k, :));
+        uilabel(zg, Text=zNames(k), FontName=font, FontSize=12, FontColor=C.text);
+        zVal(k) = uilabel(zg, Text="-", FontName=font, FontSize=12, FontWeight="bold", FontColor=C.text, HorizontalAlignment="right");
+        zPct(k) = uilabel(zg, Text="", FontName=font, FontSize=11, FontColor=C.muted, HorizontalAlignment="right");
+    end
+    leftBottom = uigridlayout(lg, [5 1], RowHeight={"1x", 36, 36, 30, 16}, Padding=[0 0 0 0], RowSpacing=6, BackgroundColor=C.surface);
     uilabel(leftBottom, Text="");
-    uibutton(leftBottom, Text="Run AI live  (~2 min)", FontName=font, FontSize=12, BackgroundColor=C.raised, ...
+    uibutton(leftBottom, Text="Inside the model  (live lab)", FontName=font, FontSize=13, FontWeight="bold", ...
+        BackgroundColor=C.magenta, FontColor=[1 1 1], ButtonPushedFcn=@(~,~) NetworkLab(ddScan.Value));
+    uibutton(leftBottom, Text="OOD detection  (other datasets)", FontName=font, FontSize=12, FontWeight="bold", ...
+        BackgroundColor=C.accent, FontColor=[1 1 1], ButtonPushedFcn=@(~,~) OODDetection(ddScan.Value));
+    uibutton(leftBottom, Text="Run model live  (~2 min)", FontName=font, FontSize=12, BackgroundColor=C.raised, ...
         FontColor=C.text, ButtonPushedFcn=@(~,~) runLive());
     uilabel(leftBottom, Text="Drag to rotate · scroll to zoom", FontName=font, FontSize=11, FontColor=C.muted, ...
         HorizontalAlignment="center");
@@ -111,7 +130,7 @@ function TumorAssistant()
     sliceRow.Visible = "off";
 
     % ----- right column -----
-    rightG = uigridlayout(body, [4 1], RowHeight={92, 196, 150, "1x"}, Padding=[0 0 0 0], RowSpacing=12, BackgroundColor=C.bg);
+    rightG = uigridlayout(body, [4 1], RowHeight={92, 188, 236, "1x"}, Padding=[0 0 0 0], RowSpacing=12, BackgroundColor=C.bg);
 
     revCard = card(rightG, "REVIEW STATUS");
     rv = uigridlayout(revCard, [2 1], RowHeight={26, 18}, Padding=[0 0 0 0], RowSpacing=2, BackgroundColor=C.surface);
@@ -124,21 +143,29 @@ function TumorAssistant()
     [kVol, kVolSub] = kpi(kpiG, "TUMOR VOLUME");
     [kUns, kUnsSub] = kpi(kpiG, "UNCERTAIN");
 
-    zCard = card(rightG, "TUMOR ZONES  (intensity-based)");
-    zg = uigridlayout(zCard, [3 4], ColumnWidth={12, "1x", "fit", 44}, RowHeight={22, 22, 22}, ...
-        Padding=[0 2 0 0], RowSpacing=8, ColumnSpacing=8, BackgroundColor=C.surface);
-    zNames = ["Enhancing-like", "Core-like", "Swelling-like"];
-    zVal = gobjects(1, 3); zPct = gobjects(1, 3);
-    for k = 1:3
-        uilabel(zg, Text="", BackgroundColor=zoneCols(k, :));
-        uilabel(zg, Text=zNames(k), FontName=font, FontSize=13, FontColor=C.text);
-        zVal(k) = uilabel(zg, Text="—", FontName=font, FontSize=13, FontWeight="bold", FontColor=C.text, HorizontalAlignment="right");
-        zPct(k) = uilabel(zg, Text="", FontName=font, FontSize=12, FontColor=C.muted, HorizontalAlignment="right");
+    sCard = card(rightG, "SCAN SUMMARY");
+    sgS = uigridlayout(sCard, [10 2], ColumnWidth={"1x", "fit"}, RowHeight=repmat({16}, 1, 10), ...
+        Padding=[0 0 0 0], RowSpacing=3, ColumnSpacing=8, BackgroundColor=C.surface);
+    sNames = ["Patient", "Tumor voxels", "Tumor fraction (of brain)", "Mean tumor confidence", ...
+        "Uncertain brain region", "Uncertain boundary", "Location (tumor centre)", "Dominant zone"];
+    sVal = gobjects(1, numel(sNames));
+    for k = 1:numel(sNames)
+        uilabel(sgS, Text=sNames(k), FontName=font, FontSize=12, FontColor=C.muted);
+        sVal(k) = uilabel(sgS, Text="-", FontName=font, FontSize=12, FontWeight="bold", ...
+            FontColor=C.text, HorizontalAlignment="right");
     end
+    lblMsg = uilabel(sgS, Text="", FontName=font, FontSize=12, FontWeight="bold", FontColor=C.text);
+    lblMsg.Layout.Column = [1 2];
+    lblRuo = uilabel(sgS, Text="RESEARCH USE ONLY", FontName=font, FontSize=11, FontWeight="bold", FontColor=C.muted);
+    lblRuo.Layout.Column = [1 2];
 
-    mCard = card(rightG, "DICE WITH ONE MRI TYPE MISSING");
-    mg = uigridlayout(mCard, [1 1], Padding=[0 0 0 0], BackgroundColor=C.surface);
-    axBar = uiaxes(mg, Color=C.surface, XColor=C.muted, YColor=C.muted, FontName=font, FontSize=11);
+    chartMode = "Confidence";
+    chP = uipanel(rightG, BackgroundColor=C.surface, BorderType="none");
+    chG = uigridlayout(chP, [2 1], RowHeight={26, "1x"}, Padding=[12 10 12 6], RowSpacing=4, BackgroundColor=C.surface);
+    chSeg = uigridlayout(chG, [1 2], ColumnSpacing=0, Padding=[0 0 0 0], BackgroundColor=C.surface);
+    btnConf = uibutton(chSeg, Text="Confidence & uncertainty", ButtonPushedFcn=@(~,~) setChart("Confidence"));
+    btnMiss = uibutton(chSeg, Text="Dice, one MRI missing", ButtonPushedFcn=@(~,~) setChart("Missing"));
+    axBar = uiaxes(chG, Color=C.surface, XColor=C.muted, YColor=C.muted, FontName=font, FontSize=11);
     disableDefaultInteractivity(axBar); axBar.Toolbar.Visible = "off";
 
     % ---------------- footer ----------------
@@ -165,7 +192,7 @@ function TumorAssistant()
     end
     function [val, sub] = kpi(parent, title)
         p = uipanel(parent, BackgroundColor=C.surface, BorderType="none");
-        pg = uigridlayout(p, [3 1], RowHeight={16, 36, 18}, Padding=[16 12 16 10], RowSpacing=2, BackgroundColor=C.surface);
+        pg = uigridlayout(p, [3 1], RowHeight={16, 36, 18}, Padding=[16 8 16 6], RowSpacing=2, BackgroundColor=C.surface);
         caption(pg, title);
         val = uilabel(pg, Text="—", FontName=font, FontSize=28, FontWeight="bold", FontColor=C.text);
         sub = uilabel(pg, Text="", FontName=font, FontSize=11, FontColor=C.muted);
@@ -179,7 +206,7 @@ function TumorAssistant()
         on.BackgroundColor = C.accent; on.FontColor = [1 1 1];
     end
     function styleOverlayButtons()
-        for k = 1:4
+        for k = 1:numel(ovBtns)
             b = ovBtns(k);
             b.FontName = font; b.FontSize = 13;
             if ovNames(k) == overlay
@@ -205,7 +232,21 @@ function TumorAssistant()
     % =================== state changes ===================
     function loadScan()
         dlg = uiprogressdlg(fig, Title="Loading", Message="Loading " + ddScan.Value + " ...", Indeterminate="on");
-        R = loadScanResults(cfg, ddScan.Value);
+        variant = "";
+        if btnSim.Value
+            if any(ddScan.Value == ["BraTS446", "BraTS447"])
+                variant = "noFLAIR";
+            else
+                btnSim.Value = false;
+                uialert(fig, "The FLAIR-missing run is saved for BraTS446 and BraTS447 only.", "Simulation");
+            end
+        end
+        if btnSim.Value
+            btnSim.BackgroundColor = C.bad; btnSim.FontColor = [1 1 1]; btnSim.Text = "FLAIR removed  ✕";
+        else
+            btnSim.BackgroundColor = C.raised; btnSim.FontColor = C.text; btnSim.Text = "Simulate: FLAIR missing";
+        end
+        R = loadScanResults(cfg, ddScan.Value, variant);
         D = size(R.vol, 3);
         sld.Limits = [1 D]; sld.Value = R.bestSlice;
         updatePanels();
@@ -240,10 +281,10 @@ function TumorAssistant()
     function [L, cmap, items, icols] = overlayLabels()
         L = zeros(size(R.P), "uint8");
         switch overlay
-            case "AI vs expert"
+            case "Model vs expert"
                 L(R.P & R.G) = 1; L(R.P & ~R.G) = 2; L(~R.P & R.G) = 3;
                 cmap = [0 0 0; ov.agree; ov.extra; ov.missed];
-                items = ["Agree", "AI extra", "AI missed"]; icols = cmap(2:4, :);
+                items = ["Agree", "Model extra", "Model missed"]; icols = cmap(2:4, :);
             case "Confidence"
                 cmap = [0 0 0; C.ok; C.warn; C.magenta];
                 if isempty(R.votes)
@@ -252,6 +293,17 @@ function TumorAssistant()
                     V = R.votes;
                     L(V == 4) = 1; L(V == 1 | V == 3) = 2; L(V == 2) = 3;
                     items = ["Confident (4 of 4)", "Slightly unsure (3 of 4)", "Very unsure (2-2)"]; icols = cmap(2:4, :);
+                end
+            case "Entropy (softmax)"
+                cmap = [0 0 0; C.ok; C.warn; C.magenta];
+                if isempty(R.Hsoft)
+                    L(R.P) = 1; icols = C.muted;
+                    if btnSim.Value, items = "Entropy not computed for this simulation";
+                    else, items = "Entropy not computed (run m2b_softmax_entropy)"; end
+                else
+                    Hs = R.Hsoft;
+                    L(R.P & Hs <= 0.1) = 1; L(Hs > 0.1 & Hs <= 0.5) = 2; L(Hs > 0.5) = 3;
+                    items = ["Sure (H ≤ 0.1 bit)", "Unsure (0.1–0.5 bit)", "Flagged (H > 0.5 bit)"]; icols = cmap(2:4, :);
                 end
             case "Tumor zones"
                 cmap = [0 0 0; zoneCols];
@@ -283,8 +335,8 @@ function TumorAssistant()
         % per-label opacity: the bulk of the tumor see-through, the part
         % that matters solid (errors, uncertain voxels, enhancing core)
         switch overlay
-            case "AI vs expert", oam = [0 0.08 1 1];
-            case "Confidence",   oam = [0 0.06 1 1];
+            case "Model vs expert", oam = [0 0.08 1 1];
+            case {"Confidence", "Entropy (softmax)"}, oam = [0 0.06 1 1];
             case "Tumor zones",  oam = [0 1 0.10 0.06];
             otherwise,           oam = [0 0 0 0];
         end
@@ -331,7 +383,7 @@ function TumorAssistant()
         setLegend(items, icols);
         Lz = rot90(L(:,:,z));
         switch overlay
-            case "Confidence", rgb = 0.6 * rgb; alphas = [0.35 1 1];
+            case {"Confidence", "Entropy (softmax)"}, rgb = 0.6 * rgb; alphas = [0.35 1 1];
             case "Tumor zones", alphas = [0.55 0.55 0.55];
             otherwise, alphas = [0.5 0.85 0.85];
         end
@@ -375,7 +427,7 @@ function TumorAssistant()
             m = R.metrics;
             kDice.Text = sprintf("%.3f", m.Dice);
             kDiceSub.Text = sprintf("IoU %.3f", m.IoU);
-            kHd.Text = sprintf("%.1f mm", m.HD95_mm);
+            if isnan(m.HD95_mm), kHd.Text = "—"; else, kHd.Text = sprintf("%.1f mm", m.HD95_mm); end
             kHdSub.Text = "boundary error";
         end
         kVol.Text = sprintf("%.0f cm³", R.predCm3);
@@ -384,7 +436,25 @@ function TumorAssistant()
             kUns.Text = "—"; kUnsSub.Text = "";
         else
             kUns.Text = sprintf("%.1f%%", R.unsurePct);
-            kUnsSub.Text = sprintf("AUROC %.2f", R.auroc);
+            if isnan(R.auroc), kUnsSub.Text = "of tumor voxels"; else, kUnsSub.Text = sprintf("AUROC %.2f", R.auroc); end
+        end
+
+        % ---- scan summary ----
+        sVal(1).Text = R.scan;
+        sVal(2).Text = sprintf("%d", R.tumorVoxels);
+        sVal(3).Text = sprintf("%.2f%%", R.tumorFractionPct);
+        sVal(4).Text = pctOrDash(R.meanConfPct);
+        sVal(5).Text = pctOrDash(R.uncertainBrainPct);
+        sVal(6).Text = pctOrDash(R.uncertainBoundaryPct);
+        sVal(7).Text = R.location;
+        sVal(8).Text = R.dominantZone;
+        switch R.flag
+            case "NEEDS EXPERT REVIEW"
+                lblMsg.Text = "Uncertain regions identified - review recommended"; lblMsg.FontColor = C.bad;
+            case "Confident"
+                lblMsg.Text = "Low uncertainty - no review needed"; lblMsg.FontColor = C.ok;
+            otherwise
+                lblMsg.Text = "Confidence not computed (run m2_confidence)"; lblMsg.FontColor = C.muted;
         end
 
         tot = sum(R.zoneCm3);
@@ -397,23 +467,62 @@ function TumorAssistant()
             end
         end
 
-        cla(axBar);
-        if isempty(R.diceMissing) || all(isnan(R.diceMissing))
-            title(axBar, "Run m3_missing_scan", Color=C.muted, FontWeight="normal");
+        drawChart();
+    end
+
+    function setChart(m)
+        chartMode = m;
+        drawChart();
+    end
+
+    function drawChart()
+        for b = [btnConf btnMiss]
+            b.FontName = font; b.FontSize = 12; b.FontWeight = "bold";
+            b.BackgroundColor = C.raised; b.FontColor = C.muted;
+        end
+        if chartMode == "Confidence", on = btnConf; else, on = btnMiss; end
+        on.BackgroundColor = C.accent; on.FontColor = [1 1 1];
+        cla(axBar, "reset");                  % clears the old categorical x-axis too
+        styleAxBar();
+        if chartMode == "Confidence"
+            cv = [R.meanConfPct R.unsurePct R.uncertainBoundaryPct];
+            if any(isnan(cv))
+                title(axBar, "Run m2_confidence", Color=C.muted, FontWeight="normal"); return
+            end
+            cn = ["Confidence", "Tumor U.", "Boundary U."];
+            cx = reordercats(categorical(cn), cn);
+            cb = bar(axBar, cx, cv, 0.55, FaceColor="flat", EdgeColor="none");
+            cb.CData = [C.ok; C.warn; C.bad];
+            text(axBar, cx, cv + 8, compose("%.1f%%", cv), HorizontalAlignment="center", ...
+                Color=C.text, FontName=font, FontSize=11, FontWeight="bold");
+            ylim(axBar, [0 118]); axBar.YTick = 0:50:100;
+            ylabel(axBar, "Percentage", Color=C.muted);
         else
-            names = ["All", "−FLAIR", "−T1", "−T1c", "−T2"];
+            if isempty(R.diceMissing) || all(isnan(R.diceMissing))
+                title(axBar, "Run m3_missing_scan", Color=C.muted, FontWeight="normal"); return
+            end
+            names = ["All", "-FLAIR", "-T1", "-T1c", "-T2"];
             x = reordercats(categorical(names), names);
             vals = [R.diceFull R.diceMissing];
             b = bar(axBar, x, vals, 0.6, FaceColor="flat", EdgeColor="none");
             cd = repmat(C.accent, 5, 1); cd(1, :) = C.ok;
             low = vals(:) < 0.8; cd(low, :) = repmat(C.bad, nnz(low), 1);
             b.CData = cd;
-            text(axBar, x, vals + 0.07, compose("%.2f", vals), HorizontalAlignment="center", ...
+            text(axBar, x, vals + 0.08, compose("%.2f", vals), HorizontalAlignment="center", ...
                 Color=C.text, FontName=font, FontSize=11, FontWeight="bold");
-            ylim(axBar, [0 1.15]); axBar.YTick = 0:0.5:1;
-            axBar.YGrid = "on"; axBar.GridColor = C.line; axBar.GridAlpha = 1;
-            axBar.Box = "off"; title(axBar, "");
+            ylim(axBar, [0 1.18]); axBar.YTick = 0:0.5:1;
+            ylabel(axBar, "Dice", Color=C.muted);
         end
+        styleAxBar();
+        axBar.YGrid = "on"; axBar.GridColor = C.line; axBar.GridAlpha = 1;
+        axBar.Box = "off"; title(axBar, "");
+    end
+
+    function styleAxBar()
+        % plotting resets axes styling, so re-apply the dark theme afterwards
+        axBar.Color = C.surface; axBar.XColor = C.muted; axBar.YColor = C.muted;
+        axBar.FontName = font; axBar.FontSize = 11;
+        axBar.Toolbar.Visible = "off"; disableDefaultInteractivity(axBar);
     end
 
     % =================== actions ===================
@@ -432,7 +541,7 @@ function TumorAssistant()
 
     function runLive()
         sel = uiconfirm(fig, "Run the 3D U-Net on " + R.scan + " now? About 2 minutes. " + ...
-            "Saved results are not changed.", "Run AI live", Options=["Run", "Cancel"], DefaultOption=1);
+            "Saved results are not changed.", "Run model live", Options=["Run", "Cancel"], DefaultOption=1);
         if sel ~= "Run", return, end
         dlg = uiprogressdlg(fig, Title="Running 3D U-Net", Message="Segmenting " + R.scan + ...
             " block by block ...", Indeterminate="on");
@@ -445,6 +554,10 @@ function TumorAssistant()
         catch ME
             close(dlg); uialert(fig, ME.message, "Live run failed");
         end
+    end
+
+    function s = pctOrDash(x)
+        if isnan(x), s = "-"; else, s = sprintf("%.2f%%", x); end
     end
 
     function onClose()

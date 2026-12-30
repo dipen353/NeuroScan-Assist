@@ -1,7 +1,7 @@
 %% RUN_ALL  Recreate every result from scratch, in the right order.
 % You do NOT need this to use the app: results/ already holds everything.
-% Use it to prove the numbers are reproducible. Total about 2 hours on a
-% laptop CPU. Every long step saves after each AI run and skips finished
+% Use it to prove the numbers are reproducible. Total about 2 h 15 min on a
+% laptop CPU. Every long step saves after each model run and skips finished
 % work, so you can stop (Ctrl+C) and run again to continue.
 %
 % fresh = true  deletes saved results first (full re-run).
@@ -14,7 +14,7 @@ cfg = setup_paths();
 if fresh
     sel = input("Delete all saved results and recompute everything (~2 h)? Type yes: ", "s");
     if ~strcmpi(strtrim(sel), "yes"), disp("Cancelled."); return, end
-    for d = ["predictions", "uncertainty", "uncertainty_degraded", "zones", "reports"]
+    for d = ["predictions", "uncertainty", "uncertainty_degraded", "softmax", "zones", "reports"]
         p = fullfile(cfg.resultsDir, d); if exist(p, "dir"), rmdir(p, "s"); end
     end
     delete(fullfile(cfg.resultsDir, "*.mat")); delete(fullfile(cfg.resultsDir, "*.csv"));
@@ -26,6 +26,7 @@ stepsRA = ["run_m0_predictions", "M0 segment all scans (~10 min)"
          "m1_metrics",         "M1 accuracy (seconds)"
          "m3_missing_scan",    "M3 missing-scan test (~40 min)"
          "m2_confidence",      "M2 confidence map (~30 min)"
+         "m2b_softmax_entropy","M2b softmax entropy (~10 min)"
          "e5_review_flag",     "E5 review flag (~16 min)"
          "m4_zones",           "M4 tumor zones (seconds)"
          "m7_inside_network",  "M7 inside the network (~3 min)"];

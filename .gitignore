@@ -17,3 +17,7 @@ results/_to_delete/
 ._*
 Thumbs.db
 desktop.ini
+
+# local clutter (old versions, files waiting to be deleted)
+_backup/
+_to_delete/

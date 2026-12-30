@@ -1,5 +1,5 @@
 %% M1_METRICS  Accuracy of the saved predictions on every scan.
-% Needs run_m0_predictions.m to have finished. Runs in seconds (no AI calls).
+% Needs run_m0_predictions.m to have finished. Runs in seconds (no model calls).
 % Output: results/metrics.mat, results/metrics.csv (Table 1),
 %         figures/fig1_metrics_boxplot.png (Figure 1)
 
@@ -89,7 +89,7 @@ for r = 1:2
     nexttile; imshow(labeloverlay(mri, Gz, Colormap=[0 0.8 0], Transparency=0.5));
     title(sprintf("%s: %s | ground truth", tags(r), scan));
     nexttile; imshow(labeloverlay(mri, Pz, Colormap=[0.9 0.1 0.1], Transparency=0.5));
-    title(sprintf("AI prediction | Dice %.3f", dice(picks(r))));
+    title(sprintf("Model prediction | Dice %.3f", dice(picks(r))));
     cmp = zeros(size(Gz)); cmp(Gz & Pz) = 1; cmp(~Gz & Pz) = 2; cmp(Gz & ~Pz) = 3;
     nexttile; imshow(labeloverlay(mri, categorical(cmp, 1:3, ["Agree","Extra","Missed"]), ...
         Colormap=[1 0.85 0; 0.9 0.1 0.1; 0.1 0.4 1], Transparency=0.4));

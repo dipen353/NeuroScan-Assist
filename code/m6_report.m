@@ -2,7 +2,7 @@ function pdfFile = m6_report(scan, cfg)
 %M6_REPORT  One-page PDF patient report for one scan.
 %   m6_report("BraTS446")          -> results/reports/report_BraTS446.pdf
 %   m6_report("all")               -> one PDF per scan
-%   Shows: MRI, AI mask vs ground truth, confidence map, tumor zones,
+%   Shows: MRI, model mask vs ground truth, confidence map, tumor zones,
 %   volumes, accuracy, review flag. Every number comes from saved results.
 
     if nargin < 2, cfg = setup_paths(); end
@@ -31,7 +31,7 @@ function pdfFile = m6_report(scan, cfg)
     if R.flag == "NEEDS EXPERT REVIEW", fc = [0.8 0.1 0.1]; else, fc = [0.1 0.55 0.2]; end
     text(ax, 0, 0.50, "Status: " + R.flag, FontSize=18, FontWeight="bold", Color=fc);
     lines = [
-        string(sprintf("Tumor volume (AI): %.1f cm^3    Expert outline: %.1f cm^3", R.predCm3, R.gtCm3))
+        string(sprintf("Tumor volume (model): %.1f cm^3    Expert outline: %.1f cm^3", R.predCm3, R.gtCm3))
         string(accuracyLine(R))
         string(sprintf("Uncertain share of tumor: %s    Review threshold: %s", fmtPct(R.unsurePct), fmtPct(R.threshold)))
         string(zoneLine(R))];
@@ -45,7 +45,7 @@ function pdfFile = m6_report(scan, cfg)
     cmp = zeros(size(Gz)); cmp(Gz & Pz) = 1; cmp(~Gz & Pz) = 2; cmp(Gz & ~Pz) = 3;
     imshow(labeloverlay(flair, categorical(cmp, 1:3), Colormap=[1 0.85 0; 0.9 0.1 0.1; 0.1 0.4 1], ...
         Transparency=0.4), Parent=ax);
-    title(ax, "AI vs expert: yellow agree, red extra, blue missed");
+    title(ax, "Model vs expert: yellow agree, red extra, blue missed");
 
     ax = nexttile(tl);
     if isempty(R.H)

@@ -1,5 +1,5 @@
 %% CHECK_SETUP  Run this first on a new computer (about 1 minute).
-% Checks MATLAB version and toolboxes, downloads the network and data if
+% Checks MATLAB version and toolboxes, downloads the network and data iftum
 % missing, confirms every saved result loads, and runs the network once on
 % a small cube. If it ends with "ALL CHECKS PASSED", open the app:
 %     TumorAssistant

@@ -1,7 +1,7 @@
 %% M3_MISSING_SCAN  How much does accuracy drop when one MRI type is missing?
 % For each scan and each channel k, replace channel k INSIDE THE BRAIN with
 % that channel's average brain intensity (data is scaled 0-1 with background
-% 0, so plain zeros would look like "no brain"), re-run the AI, compute Dice.
+% 0, so plain zeros would look like "no brain"), re-run the model, compute Dice.
 % 20 runs x ~2 min. Results are saved after every run, so it can be stopped
 % and re-run: finished combinations are skipped.
 % Output: results/missing_scan.mat, results/missing_scan.csv,

@@ -1,9 +1,9 @@
-%% M2_CONFIDENCE  Where is the AI unsure, and is that where it is wrong?
+%% M2_CONFIDENCE  Where is the model unsure, and is that where it is wrong?
 % Flip-and-vote (test-time augmentation): predict on the scan as-is (saved
 % by M0) and on 3 flipped copies, flip each answer back, count votes.
 %   p = share of the 4 versions that said "tumor"
 %   H = entropy of p: 0 = all agree, 1 = split 2-2
-% Proof step: is H higher on voxels the AI got wrong? -> AUROC
+% Proof step: is H higher on voxels the model got wrong? -> AUROC
 % 15 runs x ~2 min. Saved per scan, so it can be stopped and re-run.
 % Output: results/uncertainty/<scan>.mat, results/confidence.csv,
 %         figures/fig2_uncertainty_<scan>.png
@@ -38,7 +38,7 @@ for i = 1:nS
     save(uFile, "votes", "flipDice");      % uint8 0..4, small on disk
 end
 
-%% ---------- analysis (fast, no AI calls) ----------
+%% ---------- analysis (fast, no model calls) ----------
 nV = numel(flips) + 1;
 [auroc, hRight, hWrong, diceVote, diceConfident, unsureShare, diceSingle] = deal(nan(nS, 1));
 for i = 1:nS
@@ -80,7 +80,7 @@ for i = 1:nS
         fig = figure("Visible", "off", "Position", [100 100 1200 430]);
         tl = tiledlayout(1, 3, TileSpacing="compact", Padding="compact");
         nexttile; imshow(crop(paint(mri, {Gz}, [0 0.8 0], 0.45))); title("Expert outline (FLAIR)");
-        nexttile; imshow(crop(paint(mri, {Ez}, [0.95 0.1 0.1], 0.9))); title("AI mistakes (red)");
+        nexttile; imshow(crop(paint(mri, {Ez}, [0.95 0.1 0.1], 0.9))); title("Model mistakes (red)");
         nexttile; imshow(crop(paint(0.6*mri, {Vz == 1 | Vz == 3, Vz == 2}, [1 0.55 0; 1 0 1], 1)));
         title(sprintf("Uncertain voxels (AUROC %.2f)", auroc(i)));
         title(tl, sprintf("%s, slice %d (zoomed). Orange: 3 of 4 runs agree. Magenta: 2-2 split", scan, z));
