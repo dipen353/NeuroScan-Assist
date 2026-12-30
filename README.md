@@ -7,20 +7,6 @@ C. Dipen Reddy · M. Sathwik · N. Yashonandan · T. Lasya Chowdary · Guide: Dr
 
 ![App: softmax-entropy overlay](figures/app_entropy_slices.png)
 
-## Results (5 BraTS test scans)
-
-| What | Result |
-|---|---|
-| Segmentation accuracy (Dice) | **0.957 ± 0.007** (IoU 0.918, HD95 2.3 mm, volume error −2.2 %) |
-| Worked example, BraTS446 | TP 167,178 · FP 3,266 · FN 8,124 → Dice 0.967 |
-| Confidence, flip-and-vote (M2) | entropy 0.226 on wrong vs 0.008 on correct voxels · AUROC 0.62 |
-| Confidence, softmax entropy (M2b) | **AUROC 0.987** · 3.3 % of the brain flagged catches **87.9 %** of all wrong voxels |
-| Dice with FLAIR missing | **0.197** (the network depends on FLAIR) |
-| Review flag (threshold 15.2 %) | catches 2/2 degraded scans, 0/5 false alarms |
-| OOD check | healthy brain from another dataset: **4.12 × threshold** (the model still marks 2,425 tumor voxels) |
-| Inside the network | bottleneck output **100 % zeros**; 99.5 % of the 19.1 M weights are near zero; removing them leaves the mask identical |
-
-Numbers only: [`RESULTS.md`](RESULTS.md). Slides: [`docs/NeuroScan_Assist_Presentation.pptx`](docs/NeuroScan_Assist_Presentation.pptx). Explanations: [`docs/What_We_Did_and_Observed.pdf`](docs/What_We_Did_and_Observed.pdf), [`docs/Project_Overview.pdf`](docs/Project_Overview.pdf).
 
 ## Run it on a new computer
 
